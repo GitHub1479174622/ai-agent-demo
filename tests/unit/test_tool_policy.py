@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+import unittest
+
+from data_agent.security.identity import TenantContext
+from data_agent.tools.policy import ToolDefinition, ToolPolicy, ToolPolicyError
+
+
+class ToolPolicyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.policy = ToolPolicy(
+            (
+                ToolDefinition(
+                    name="query_database",
+                    required_scopes=frozenset({"data:read"}),
+                    required_arguments=frozenset({"sql"}),
+                    optional_arguments=frozenset({"parameters"}),
+                    argument_types={"sql": str, "parameters": dict},
+                ),
+            )
+        )
+        self.identity = TenantContext("subject-1", "tenant-a", frozenset({"data:read"}))
+
+    def test_authorizes_registered_tool_and_binds_context(self) -> None:
+        call = self.policy.authorize(
+            "query_database", {"sql": "SELECT 1", "parameters": {}}, self.identity
+        )
+        self.assertEqual(call.tenant_ref, "tenant-a")
+        self.assertEqual(call.subject_ref, "subject-1")
+
+    def test_rejects_unknown_tool_or_missing_scope(self) -> None:
+        with self.assertRaises(ToolPolicyError):
+            self.policy.authorize("arbitrary_shell", {}, self.identity)
+        no_scope = TenantContext("subject-1", "tenant-a")
+        with self.assertRaises(ToolPolicyError):
+            self.policy.authorize("query_database", {"sql": "SELECT 1"}, no_scope)
+
+    def test_rejects_identity_override_and_unexpected_arguments(self) -> None:
+        with self.assertRaises(ToolPolicyError):
+            self.policy.authorize(
+                "query_database", {"sql": "SELECT 1", "tenant_ref": "tenant-b"}, self.identity
+            )
+        with self.assertRaises(ToolPolicyError):
+            self.policy.authorize(
+                "query_database", {"sql": "SELECT 1", "shell": "id"}, self.identity
+            )
+
+    def test_rejects_invalid_argument_types(self) -> None:
+        with self.assertRaises(ToolPolicyError):
+            self.policy.authorize("query_database", {"sql": 123}, self.identity)
+
+
+if __name__ == "__main__":
+    unittest.main()
