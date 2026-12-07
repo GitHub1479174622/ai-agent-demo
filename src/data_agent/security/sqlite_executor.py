@@ -76,7 +76,7 @@ class SqliteReadOnlyExecutor:
         database_path: str | Path,
         policy: SqlPolicy,
         **kwargs: Any,
-    ) -> "SqliteReadOnlyExecutor":
+    ) -> SqliteReadOnlyExecutor:
         uri = f"{Path(database_path).resolve().as_uri()}?mode=ro"
         connection = sqlite3.connect(
             uri,
