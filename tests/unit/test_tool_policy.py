@@ -27,6 +27,8 @@ class ToolPolicyTests(unittest.TestCase):
         )
         self.assertEqual(call.tenant_ref, "tenant-a")
         self.assertEqual(call.subject_ref, "subject-1")
+        with self.assertRaises(TypeError):
+            call.arguments["sql"] = "DELETE FROM customers"
 
     def test_rejects_unknown_tool_or_missing_scope(self) -> None:
         with self.assertRaises(ToolPolicyError):
