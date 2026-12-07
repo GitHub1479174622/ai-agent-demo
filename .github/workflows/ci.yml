@@ -1,0 +1,32 @@
+name: Harness CI
+
+on:
+  push:
+    branches: [master, "harness/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install lint tool
+        run: python -m pip install --upgrade pip ruff
+      - name: Lint
+        run: ruff check .
+      - name: Compile
+        run: python -m compileall -q scripts tests
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Harness contract
+        run: python scripts/check_harness.py
