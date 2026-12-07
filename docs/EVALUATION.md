@@ -2,13 +2,13 @@
 
 ## 当前评测入口
 
-\`evals/sql_policy_smoke.jsonl\` 是纯合成 SQL 策略回归集。它覆盖允许查询、只读限制、多语句、通配符、未知表/列、动态 LIMIT 和子查询拒绝。评测不调用 LLM，也不连接任何数据库。
+`evals/sql_policy_smoke.jsonl` 是纯合成 SQL 策略回归集。它覆盖允许查询、只读限制、多语句、通配符、未知表/列、动态 LIMIT 和子查询拒绝。评测不调用 LLM，也不连接任何数据库。
 
-\`\`\`bash
+```bash
 make eval-policy
 # 或
 python scripts/run_policy_eval.py
-\`\`\`
+```
 
 输出只包括样例总数、通过数、得分和失败样例 ID，不打印输入 SQL。
 
