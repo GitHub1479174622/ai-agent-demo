@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import reduce
 from operator import and_
 from types import MappingProxyType
-from collections.abc import Mapping
 
 import sqlglot
 from sqlglot import exp
