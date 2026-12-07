@@ -62,6 +62,8 @@ class SqlPolicyTests(unittest.TestCase):
             "SELECT customer_name FROM secrets",
             "SELECT customer_name FROM customers; SELECT customer_name FROM customers",
             "SELECT customer_name FROM customers LIMIT :n",
+            "SELECT customer_name FROM customers WHERE segment = ?",
+            "SELECT customer_name FROM customers WHERE segment = :__TENANT_SCOPE",
             "SELECT customer_name FROM customers WHERE customer_name IN "
             "(SELECT customer_name FROM customers)",
             "SELECT load_extension('x') FROM customers",
