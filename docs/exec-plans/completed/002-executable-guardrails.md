@@ -11,7 +11,7 @@
 
 - SQLGlot AST allowlist：只接受受限 SELECT、白名单表/列/函数、命名参数、LIMIT 上限，并注入服务端租户条件。
 - SQLite 只读执行器：`mode=ro` 文件打开入口、`query_only`、SQLite authorizer、进度超时、最大返回行数和审计事件。
-- 工具权限门：工具注册表、scope 校验、参数白名单/类型校验、禁止模型覆盖可信身份字段。
+- 工具权限门：工具注册表、scope 校验、参数白名单/类型校验、禁止模型覆盖可信身份字段；授权后的参数映射为只读。
 - 结构化 JSON 审计事件，避免记录 SQL、Prompt、参数值和结果行。
 - 版本化合成 SQL 策略评测集与命令行评测入口。
 - 对应单元/集成/评测测试与 CI 依赖安装。
@@ -37,4 +37,4 @@
 
 ## 验证记录
 
-本执行环境无法联网安装 SQLGlot，因此本地 SQLGlot 相关测试被显式 skip；本地 `compileall` 成功，5 个不依赖 SQLGlot 的单元测试通过，Ruff 未在本地运行。GitHub Actions PR run #86 已使用 Python 3.12、SQLGlot 29.0.1 和 Ruff 0.17.6 完成验证：Ruff 通过、compileall 通过、16/16 测试通过、Harness contract 通过、SQL policy eval 10/10（score=1.0）。
+本执行环境无法联网安装 SQLGlot，因此本地 SQLGlot 相关测试被显式 skip；本地 `compileall` 成功，5 个不依赖 SQLGlot 的单元测试通过，Ruff 未在本地运行。GitHub Actions PR run #93（当前最新提交） 已使用 Python 3.12、SQLGlot 29.0.1 和 Ruff 0.17.6 完成验证：Ruff 通过、compileall 通过、16/16 测试通过、Harness contract 通过、SQL policy eval 10/10（score=1.0）。
