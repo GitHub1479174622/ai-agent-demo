@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import reduce
 from operator import and_
 from types import MappingProxyType
-from typing import Mapping
+from collections.abc import Mapping
 
 import sqlglot
 from sqlglot import exp
