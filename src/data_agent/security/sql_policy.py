@@ -206,9 +206,10 @@ class SqlPolicyValidator:
                 raise SqlPolicyError("query uses a function outside the allowlist")
 
         for placeholder in query.find_all(exp.Placeholder):
-            if not placeholder.name:
+            parameter_name = placeholder.name
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", parameter_name):
                 raise SqlPolicyError("only named SQL parameters are allowed")
-            if placeholder.name == self.policy.tenant_parameter:
+            if parameter_name.casefold() == self.policy.tenant_parameter.casefold():
                 raise SqlPolicyError("tenant scope parameter is reserved")
 
         limit = query.args.get("limit")
@@ -248,7 +249,7 @@ class SqlPolicyValidator:
         parameter_names = frozenset(
             placeholder.name
             for placeholder in query.find_all(exp.Placeholder)
-            if placeholder.name != self.policy.tenant_parameter
+            if placeholder.name.casefold() != self.policy.tenant_parameter.casefold()
         )
         fingerprint = hashlib.sha256(rewritten_sql.encode("utf-8")).hexdigest()
         return ValidatedQuery(
