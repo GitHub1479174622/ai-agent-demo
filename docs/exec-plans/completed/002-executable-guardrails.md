@@ -10,7 +10,7 @@
 ## 范围与交付
 
 - SQLGlot AST allowlist：只接受受限 SELECT、白名单表/列/函数、命名参数、LIMIT 上限，并注入服务端租户条件。
-- SQLite 只读执行器：\`mode=ro\` 文件打开入口、\`query_only\`、SQLite authorizer、进度超时、最大返回行数和审计事件。
+- SQLite 只读执行器：`mode=ro` 文件打开入口、`query_only`、SQLite authorizer、进度超时、最大返回行数和审计事件。
 - 工具权限门：工具注册表、scope 校验、参数白名单/类型校验、禁止模型覆盖可信身份字段。
 - 结构化 JSON 审计事件，避免记录 SQL、Prompt、参数值和结果行。
 - 版本化合成 SQL 策略评测集与命令行评测入口。
@@ -18,7 +18,7 @@
 
 ## 重要边界
 
-- \`TenantContext\` 只能由未来的认证/授权中间件基于可信身份创建；当前仓库尚未实现认证、会话管理或权限目录。
+- `TenantContext` 只能由未来的认证/授权中间件基于可信身份创建；当前仓库尚未实现认证、会话管理或权限目录。
 - SQL 策略当前是 SQLite 方言和受限 SELECT 子集，不能直接套用到 PostgreSQL 或其他仓库。
 - SQLite 只读执行器是可运行参考实现，不是生产数据库驱动、连接池、RLS 或行列级授权平台。
 - 表列白名单必须由可信元数据配置，不能从模型输出或用户请求动态扩张。
@@ -37,4 +37,4 @@
 
 ## 验证记录
 
-本执行环境无法联网安装 SQLGlot，因此 SQLGlot 相关的 8 个测试被显式 skip；本地 \`compileall\` 成功，5 个不依赖 SQLGlot 的单元测试通过。Ruff 未安装，本地未运行 lint。CI 配置通过项目安装步骤拉取声明的依赖并执行全部测试/评测；提交后需查询 GitHub Actions 结果。若 CI 未执行或失败，须明确保留为未验证状态。
+本执行环境无法联网安装 SQLGlot，因此 SQLGlot 相关的 8 个测试被显式 skip；本地 `compileall` 成功，5 个不依赖 SQLGlot 的单元测试通过。Ruff 未安装，本地未运行 lint。CI 配置通过项目安装步骤拉取声明的依赖并执行全部测试/评测；提交后需查询 GitHub Actions 结果。若 CI 未执行或失败，须明确保留为未验证状态。
