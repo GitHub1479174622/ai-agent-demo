@@ -1,12 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "ai-agent-demo"
-version = "0.1.0"
+version = "0.2.0"
 description = "趣米 Data Agent - AI 数据分析与经营决策助手"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["sqlglot>=26,<30"]
 
 [project.optional-dependencies]
 dev = ["ruff>=0.8,<1"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.ruff]
 line-length = 100
