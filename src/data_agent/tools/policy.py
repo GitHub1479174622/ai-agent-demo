@@ -78,7 +78,7 @@ class ToolPolicy:
                 raise ToolPolicyError("tool argument has an invalid type")
         return AuthorizedToolCall(
             name=tool_name,
-            arguments=dict(arguments),
+            arguments=MappingProxyType(dict(arguments)),
             subject_ref=identity.subject_ref,
             tenant_ref=identity.tenant_ref,
         )
