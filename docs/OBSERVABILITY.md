@@ -2,7 +2,7 @@
 
 ## 已提供的基础能力
 
-\`src/data_agent/observability/audit.py\` 提供结构化 \`AuditEvent\` 和 JSON 日志 Sink。SQL 执行器在成功/失败路径中记录：
+`src/data_agent/observability/audit.py` 提供结构化 `AuditEvent` 和 JSON 日志 Sink。SQL 执行器在成功/失败路径中记录：
 
 - 主体和租户的内部引用（不得使用姓名、手机号等直接身份信息）
 - 动作、策略版本、查询指纹
