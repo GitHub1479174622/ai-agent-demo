@@ -14,7 +14,7 @@
 | Application | 用例编排、Agent 工作流、事务边界 | 尚未实现；先授权再执行工具 |
 | Domain | 业务概念、指标定义、领域规则 | 尚未实现；不依赖基础设施 |
 | Infrastructure | LLM、数据库、缓存、向量库适配器 | 当前有 SQLite 只读参考执行器；未接生产 DB/LLM |
-| Security | 身份上下文、SQL AST 策略、工具权限门 | \`security/identity.py\`、\`security/sql_policy.py\`、\`tools/policy.py\` |
+| Security | 身份上下文、SQL AST 策略、工具权限门 | `security/identity.py`、`security/sql_policy.py`、`tools/policy.py` |
 | Evaluation / Observability | 合成评测、审计、日志/指标/追踪 | 有 SQL 策略评测和 JSON 审计事件；无指标/追踪后端 |
 
 依赖方向：Presentation → Application → Domain；Infrastructure 实现内层定义的端口/协议。Security 可作为 Application 调用的策略边界，但不得依赖 Web 框架或 LLM SDK。
@@ -22,8 +22,8 @@
 ## 已实现的安全边界
 
 - SQLGlot AST 校验仅允许受限单条 SELECT、配置表列白名单和安全函数，并拒绝不支持的语法。
-- SQL 策略为每个查询表注入基于可信 \`TenantContext\` 的租户谓词，强制 LIMIT 上限和命名参数。
-- SQLite 执行器额外设置只读打开模式（文件型入口）、\`query_only\`、authorizer、执行超时和返回行数上限。
+- SQL 策略为每个查询表注入基于可信 `TenantContext` 的租户谓词，强制 LIMIT 上限和命名参数。
+- SQLite 执行器额外设置只读打开模式（文件型入口）、`query_only`、authorizer、执行超时和返回行数上限。
 - 工具策略验证工具注册、Scope、参数 schema 和可信上下文字段覆盖。
 - 审计只记录结构化元数据，不记录 SQL、Prompt、参数值或结果行。
 
@@ -31,11 +31,11 @@
 
 ## 目标目录
 
-\`\`\`text
+```text
 src/data_agent/{api,application,domain,infrastructure,security,tools,observability,evaluation}/
 tests/{unit,integration,security,evaluation}/
 docs/{design-docs,exec-plans}/
-\`\`\`
+```
 
 不要为匹配目录而创建空模块；每个模块都必须有清晰职责和测试。
 
