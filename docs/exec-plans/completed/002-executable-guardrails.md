@@ -1,6 +1,6 @@
 # 002 — 第二阶段：可执行安全与质量护栏
 
-状态：实现已提交；远端 CI 验证待确认  
+状态：Completed（GitHub Actions 已通过）  
 日期：2026-12-07
 
 ## 目标
@@ -32,9 +32,9 @@
 - [x] 实现脱敏结构化审计事件。
 - [x] 建立合成策略评测数据集和测试。
 - [x] 更新架构、安全、可观测性、评测和技术债文档。
-- [ ] 远端 GitHub Actions CI 通过（需在提交后核验）。
+- [x] 远端 GitHub Actions CI 通过（PR run #86；Ruff、compileall、16 个测试、Harness contract 和 10 条 SQL policy eval 全部成功）。
 - [ ] 由安全/数据负责人评审后，方可把这些护栏接入真实身份与数据库系统。
 
 ## 验证记录
 
-本执行环境无法联网安装 SQLGlot，因此 SQLGlot 相关的 8 个测试被显式 skip；本地 `compileall` 成功，5 个不依赖 SQLGlot 的单元测试通过。Ruff 未安装，本地未运行 lint。CI 配置通过项目安装步骤拉取声明的依赖并执行全部测试/评测；提交后需查询 GitHub Actions 结果。若 CI 未执行或失败，须明确保留为未验证状态。
+本执行环境无法联网安装 SQLGlot，因此本地 SQLGlot 相关测试被显式 skip；本地 `compileall` 成功，5 个不依赖 SQLGlot 的单元测试通过，Ruff 未在本地运行。GitHub Actions PR run #86 已使用 Python 3.12、SQLGlot 29.0.1 和 Ruff 0.17.6 完成验证：Ruff 通过、compileall 通过、16/16 测试通过、Harness contract 通过、SQL policy eval 10/10（score=1.0）。
