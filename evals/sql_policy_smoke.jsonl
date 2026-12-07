@@ -1,0 +1,10 @@
+{"case_id":"select_known_columns","sql":"SELECT customer_name, segment FROM customers","expected_allowed":true}
+{"case_id":"bounded_select","sql":"SELECT customer_name FROM customers LIMIT 99999","expected_allowed":true}
+{"case_id":"named_parameter","sql":"SELECT customer_name FROM customers WHERE segment = :segment","expected_allowed":true}
+{"case_id":"deny_dml","sql":"DELETE FROM customers","expected_allowed":false}
+{"case_id":"deny_multi_statement","sql":"SELECT customer_name FROM customers; DELETE FROM customers","expected_allowed":false}
+{"case_id":"deny_wildcard","sql":"SELECT * FROM customers","expected_allowed":false}
+{"case_id":"deny_unknown_table","sql":"SELECT customer_name FROM secrets","expected_allowed":false}
+{"case_id":"deny_unknown_column","sql":"SELECT phone_number FROM customers","expected_allowed":false}
+{"case_id":"deny_dynamic_limit","sql":"SELECT customer_name FROM customers LIMIT :n","expected_allowed":false}
+{"case_id":"deny_subquery","sql":"SELECT customer_name FROM customers WHERE customer_name IN (SELECT customer_name FROM customers)","expected_allowed":false}
