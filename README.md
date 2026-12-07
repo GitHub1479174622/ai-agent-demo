@@ -32,12 +32,12 @@
 
 需要 Python 3.12+：
 
-\`\`\`bash
+```bash
 python -m pip install -e ".[dev]"
 make check
-\`\`\`
+```
 
-也可分别执行 \`make lint\`、\`make test\`、\`make harness-check\`、\`make eval-policy\`。
+也可分别执行 `make lint`、`make test`、`make harness-check`、`make eval-policy`。
 
 ### 当前能力与限制
 
