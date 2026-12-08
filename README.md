@@ -28,17 +28,25 @@
 - [docs/SECURITY.md](docs/SECURITY.md)：数据与 SQL 安全基线
 - [docs/QUALITY_SCORE.md](docs/QUALITY_SCORE.md)：质量评分卡和改进方向
 
+### 当前已实现
+
+- SQL AST 策略、SQLite 只读参考执行器和 PostgreSQL 只读/RLS 执行适配器
+- RS256/JWKS Bearer Token 验证、PostgreSQL 租户成员目录和 Scope 解析
+- AgentToolGateway 与 AuthenticatedAgentToolRuntime，统一身份/租户授权与工具执行
+- 脱敏结构化审计、版本化合成 SQL 评测集
+- PostgreSQL 16 集成 CI，验证 RLS、只读角色、租户成员表和跨租户拒绝路径
+
 ### 本地开发与质量检查
 
 需要 Python 3.12+：
 
-```bash
+\`\`\`bash
 python -m pip install -e ".[dev]"
 make check
-```
+\`\`\`
 
-也可分别执行 `make lint`、`make test`、`make harness-check`、`make eval-policy`。
+PostgreSQL 集成测试需要设置 TEST_POSTGRES_DSN；CI 会自动启动 PostgreSQL 16。也可分别执行 make lint、make test、make harness-check、make eval-policy。
 
-### 当前能力与限制
+### 生产限制
 
-第二阶段已提供 SQL AST 策略、SQLite 只读参考执行器、工具授权门、结构化审计事件及合成 SQL 策略评测骨架。这些模块尚未接入真实认证服务、Agent workflow 或生产数据库。当前不得接入真实银行客户数据；完整限制和上线门槛见 [安全基线](docs/SECURITY.md) 与 [技术债](docs/exec-plans/tech-debt-tracker.md)。
+当前没有实际 IdP 配置、FastAPI HTTP 中间件、LangGraph 工作流或生产数据库凭据；正式业务表的 RLS/grants 和生产非超级用户角色仍需 DBA 配置与安全评审。Auth/SQL/tool 模块存在不代表所有真实请求已接入这些边界。不得接入真实银行客户数据，直至 [安全基线](docs/SECURITY.md) 与 [技术债](docs/exec-plans/tech-debt-tracker.md) 中的 P0 项完成。
