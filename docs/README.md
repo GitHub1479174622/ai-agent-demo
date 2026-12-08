@@ -6,6 +6,9 @@
 |---|---|
 | [产品上下文](PRODUCT.md) | 产品目标、用户旅程、非目标 |
 | [安全基线](SECURITY.md) | 身份、数据安全、SQL、租户、模型调用、审计 |
+| [认证与租户目录](AUTHENTICATION.md) | JWT/JWKS、成员关系、Scope、可信 TenantContext |
+| [PostgreSQL 与 RLS](POSTGRESQL.md) | 只读角色、事务上下文、RLS、业务表 grants |
+| [Agent 工具执行边界](AGENT_TOOL_RUNTIME.md) | Tool Gateway、注册表、审计和旁路控制 |
 | [可观测性与审计](OBSERVABILITY.md) | 结构化审计、日志、追踪、指标和隐私 |
 | [Agent 与 SQL 评测](EVALUATION.md) | 合成评测集、回归命令和评测边界 |
 | [质量评分](QUALITY_SCORE.md) | 当前状态、差距和改进目标 |
