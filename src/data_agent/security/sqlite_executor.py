@@ -5,28 +5,13 @@ from __future__ import annotations
 import sqlite3
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from data_agent.observability.audit import AuditEvent, AuditSink
+from data_agent.security.query import QueryExecutionError, QueryResult
 from data_agent.security.identity import TenantContext
 from data_agent.security.sql_policy import SqlPolicy, SqlPolicyError, SqlPolicyValidator
-
-
-class QueryExecutionError(RuntimeError):
-    """A read-only query could not be executed within its safety limits."""
-
-    def __init__(self, message: str, code: str = "QUERY_EXECUTION_FAILED") -> None:
-        super().__init__(message)
-        self.code = code
-
-
-@dataclass(frozen=True, slots=True)
-class QueryResult:
-    columns: tuple[str, ...]
-    rows: tuple[tuple[Any, ...], ...]
-    elapsed_ms: int
 
 
 class SqliteReadOnlyExecutor:
