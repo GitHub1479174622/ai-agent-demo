@@ -10,7 +10,6 @@ from data_agent.security.identity import TenantContext
 from data_agent.security.postgres_executor import PostgresReadOnlyExecutor
 from data_agent.security.sql_policy import SqlPolicy, SqlTablePolicy
 
-
 POSTGRES_DSN = os.getenv("TEST_POSTGRES_DSN")
 
 
