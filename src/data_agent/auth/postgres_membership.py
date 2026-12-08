@@ -20,16 +20,22 @@ class PostgresTenantMembershipDirectory:
         reader_role: str = "data_agent_authz_reader",
         min_pool_size: int = 1,
         max_pool_size: int = 4,
+        pool_timeout_seconds: float = 2.0,
     ) -> None:
         if not self._ROLE_PATTERN.fullmatch(reader_role):
             raise ValueError("reader_role must be a simple lowercase SQL identifier")
-        if min_pool_size < 0 or max_pool_size < max(1, min_pool_size):
-            raise ValueError("invalid connection pool size")
+        if (
+            min_pool_size < 0
+            or max_pool_size < max(1, min_pool_size)
+            or pool_timeout_seconds <= 0
+        ):
+            raise ValueError("invalid connection pool configuration")
         self._reader_role = reader_role
         self._pool = ConnectionPool(
             conninfo,
             min_size=min_pool_size,
             max_size=max_pool_size,
+            timeout=pool_timeout_seconds,
             open=True,
         )
 
