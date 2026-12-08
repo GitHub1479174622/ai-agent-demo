@@ -16,8 +16,8 @@ from psycopg_pool import ConnectionPool
 
 from data_agent.observability.audit import AuditEvent, AuditSink
 from data_agent.security.identity import TenantContext
-from data_agent.security.sql_policy import SqlPolicy, SqlPolicyError, SqlPolicyValidator
 from data_agent.security.query import QueryExecutionError, QueryResult
+from data_agent.security.sql_policy import SqlPolicy, SqlPolicyError, SqlPolicyValidator
 
 
 @dataclass(frozen=True, slots=True)
