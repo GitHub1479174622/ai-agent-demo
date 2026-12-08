@@ -51,6 +51,8 @@ class AuthenticatedContextResolver:
         )
         if scopes is None:
             raise AuthorizationError("principal has no membership in the requested tenant")
+        if isinstance(scopes, (str, bytes)):
+            raise AuthorizationError("tenant membership scopes must be a collection of scope names")
         normalized_scopes = frozenset(scopes)
         if not normalized_scopes or any(
             not isinstance(scope, str) or not scope.strip() for scope in normalized_scopes
