@@ -1,54 +1,47 @@
 # 项目架构
 
-> 当前架构包含可运行的安全基础模块，但尚无业务 Agent、认证服务或生产数据连接。
+> 当前具备可测试的认证适配、租户目录、工具 Gateway 和 PostgreSQL RLS 执行适配器；尚未接入真实 IdP、业务 API 或生产数据。
 
-## 产品上下文
+## 核心请求链
 
-趣米 Data Agent 面向银行、营销管理人员和政府项目负责人，提供自然语言数据查询、分析、可视化和决策辅助。核心链路：问题理解 → 指标/范围识别 → 可信身份/权限上下文 → SQL 候选生成 → AST 策略校验与租户约束 → 只读执行 → 结果分析 → 证据化回答。
+HTTP Bearer token → JWT signature/issuer/audience/time verification → verified subject → server-side tenant membership and Scope lookup → TenantContext → application use case → AgentToolGateway → authorized executor → SQL AST policy → read-only database transaction + RLS → evidence-backed response.
 
 ## 分层与依赖方向
 
 | 层 | 职责 | 当前模块/约束 |
 |---|---|---|
-| API / Presentation | HTTP 接口、请求响应模型、认证上下文传递 | 尚未实现；不可直接拼 SQL |
-| Application | 用例编排、Agent 工作流、事务边界 | 尚未实现；先授权再执行工具 |
-| Domain | 业务概念、指标定义、领域规则 | 尚未实现；不依赖基础设施 |
-| Infrastructure | LLM、数据库、缓存、向量库适配器 | 当前有 SQLite 只读参考执行器；未接生产 DB/LLM |
-| Security | 身份上下文、SQL AST 策略、工具权限门 | `security/identity.py`、`security/sql_policy.py`、`tools/policy.py` |
-| Evaluation / Observability | 合成评测、审计、日志/指标/追踪 | 有 SQL 策略评测和 JSON 审计事件；无指标/追踪后端 |
+| API / Presentation | HTTP 接口、认证上下文传递 | 尚未实现具体 FastAPI app；使用 AuthenticatedContextResolver |
+| Application | 用例编排、Agent 工作流 | AgentToolGateway 提供唯一工具调用边界；LangGraph workflow 未实现 |
+| Domain | 业务概念、指标定义、领域规则 | 尚未实现 |
+| Infrastructure | 数据库、模型、缓存适配器 | SQLite 与 PostgreSQL 只读执行适配器；尚无生产 DB 配置 |
+| Auth / Security | JWT、成员目录、Scope、SQL 策略 | auth/tokens.py、auth/authorization.py、security/sql_policy.py |
+| Tools | 工具注册与执行授权 | tools/policy.py、tools/gateway.py |
+| Evaluation / Observability | 合成评测、审计、日志 | 有 SQL 策略评测和结构化审计；无集中指标/追踪后端 |
 
-依赖方向：Presentation → Application → Domain；Infrastructure 实现内层定义的端口/协议。Security 可作为 Application 调用的策略边界，但不得依赖 Web 框架或 LLM SDK。
+依赖方向：Presentation → Application → Domain；Infrastructure 实现内层定义的端口/协议。Auth/Security 作为应用调用的边界，不依赖 Web 框架或 LLM SDK。
 
 ## 已实现的安全边界
 
-- SQLGlot AST 校验仅允许受限单条 SELECT、配置表列白名单和安全函数，并拒绝不支持的语法。
-- SQL 策略为每个查询表注入基于可信 `TenantContext` 的租户谓词，强制 LIMIT 上限和命名参数。
-- SQLite 执行器额外设置只读打开模式（文件型入口）、`query_only`、authorizer、执行超时和返回行数上限。
-- 工具策略验证工具注册、Scope、参数 schema 和可信上下文字段覆盖。
-- 审计只记录结构化元数据，不记录 SQL、Prompt、参数值或结果行。
+- JWT 使用固定 RS256、HTTPS JWKS、issuer/audience/exp/iat/sub 校验。
+- Verified subject 必须再通过 PostgreSQL tenant membership directory 查询 Scope，租户选择本身不是授权。
+- membership 表通过 subject-scoped RLS 限制 authz reader 只读取当前主体的成员记录。
+- AgentToolGateway 将 ToolPolicy 和固定 executor registry 绑定，先鉴权、审计意图，再调用已注册 executor。
+- PostgreSQL 执行器每次使用事务级只读、SET ROLE、search_path、tenant GUC、statement/lock timeout、参数绑定和行数限制。
+- PostgreSQL RLS 与 AST 注入双重约束；SQLite 仍保留为轻量参考实现。
+- 审计只记录结构化元数据，不记录 SQL、Prompt、参数或结果明文。
 
-这些能力必须通过应用层编排接入；仅仅存在模块不等于所有请求已经经过这些边界。
-
-## 目标目录
-
-```text
-src/data_agent/{api,application,domain,infrastructure,security,tools,observability,evaluation}/
-tests/{unit,integration,security,evaluation}/
-docs/{design-docs,exec-plans}/
-```
-
-不要为匹配目录而创建空模块；每个模块都必须有清晰职责和测试。
+这些能力必须由具体 API/Application 装配接入；模块存在不等于所有真实请求已经经过边界。
 
 ## 关键架构不变量
 
-- 所有外部输入和模型输出在边界处校验；模型输出永远不可信。
-- 身份/租户上下文必须由可信认证层提供，不能由 Agent 或用户参数决定。
-- 模型提出计划，可信代码决定授权、SQL 策略和执行限制。
-- 所有数据访问绑定主体、租户、数据范围、用途和审计上下文。
-- 默认只读；强制超时、行数上限和资源配额。
-- 可观测性只记录脱敏元数据，不记录密钥、客户原始数据或敏感参数。
-- 策略通过不能替代业务指标验证、结果证据和人工复核。
+- 所有身份来自已验证的签名 token；Scope 和 tenant membership 由服务端目录决定。
+- 请求上下文不可由 Agent、请求 JSON 或模型工具参数覆盖。
+- 只能向 Agent 暴露 AgentToolGateway；禁止工具旁路。
+- 所有 SQL 经目标方言的 AST allowlist 和驱动参数绑定。
+- PostgreSQL 业务账号不是 owner/superuser/BYPASSRLS；RLS policy 强制租户边界。
+- 每条数据查询使用只读事务、租户上下文、超时和行数预算。
+- 可观测性只记录脱敏元数据；策略通过不能替代业务指标与结果证据。
 
-## 变更规则
+## 生产上线前提
 
-跨层依赖、权限边界或查询执行策略变化，必须更新设计文档并附自动化测试。生产 DB 方言、连接池或 RLS 变更必须增加真实目标数据库的安全集成测试。禁止只用注释或 Prompt 约束架构。
+真实 IdP 配置、业务表 RLS/GRANT、非 superuser 登录角色、secret management、目标 PostgreSQL 的专项安全验证、API wiring、告警与数据治理审批均尚未完成。禁止直接接入真实银行客户数据。
