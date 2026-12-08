@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from decimal import Decimal
+from datetime import date, datetime
 from types import MappingProxyType
+from uuid import UUID
 
 from data_agent.security.identity import TenantContext
 
@@ -22,16 +26,20 @@ class ToolDefinition:
     argument_types: Mapping[str, type] | None = None
 
     def __post_init__(self) -> None:
-        if not self.name or not self.name.replace("_", "").isalnum():
-            raise ValueError("tool names must be simple identifiers")
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", self.name):
+            raise ValueError("tool names must be lowercase identifiers")
         object.__setattr__(self, "required_scopes", frozenset(self.required_scopes))
         object.__setattr__(self, "required_arguments", frozenset(self.required_arguments))
         object.__setattr__(self, "optional_arguments", frozenset(self.optional_arguments))
+        all_arguments = self.required_arguments | self.optional_arguments
         if self.required_arguments & self.optional_arguments:
             raise ValueError("required and optional tool arguments must not overlap")
-        object.__setattr__(
-            self, "argument_types", MappingProxyType(dict(self.argument_types or {}))
-        )
+        if any(not isinstance(name, str) or not name for name in all_arguments):
+            raise ValueError("tool argument names must be non-empty strings")
+        argument_types = dict(self.argument_types or {})
+        if not set(argument_types).issubset(all_arguments):
+            raise ValueError("argument_types may only declare known tool arguments")
+        object.__setattr__(self, "argument_types", MappingProxyType(argument_types))
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +52,60 @@ class AuthorizedToolCall:
 
 class ToolPolicy:
     """Only explicitly registered tools can be invoked by an Agent runtime."""
+
+    MAX_ARGUMENT_DEPTH = 16
+    MAX_ARGUMENT_NODES = 1_000
+
+    @classmethod
+    def _freeze_arguments(cls, arguments: Mapping[str, object]) -> Mapping[str, object]:
+        node_count = 0
+        active_containers: set[int] = set()
+
+        def freeze(value: object, depth: int) -> object:
+            nonlocal node_count
+            node_count += 1
+            if node_count > cls.MAX_ARGUMENT_NODES or depth > cls.MAX_ARGUMENT_DEPTH:
+                raise ToolPolicyError("tool arguments exceed structural limits")
+            if value is None or type(value) in {str, int, float, bool, bytes}:
+                return value
+            if type(value) in {Decimal, date, datetime, UUID}:
+                return value
+            if isinstance(value, Mapping):
+                identity = id(value)
+                if identity in active_containers:
+                    raise ToolPolicyError("cyclic tool arguments are not allowed")
+                active_containers.add(identity)
+                try:
+                    if any(not isinstance(key, str) for key in value):
+                        raise ToolPolicyError("tool argument object keys must be strings")
+                    return MappingProxyType({
+                        key: freeze(item, depth + 1) for key, item in value.items()
+                    })
+                finally:
+                    active_containers.remove(identity)
+            if isinstance(value, (list, tuple)):
+                identity = id(value)
+                if identity in active_containers:
+                    raise ToolPolicyError("cyclic tool arguments are not allowed")
+                active_containers.add(identity)
+                try:
+                    return tuple(freeze(item, depth + 1) for item in value)
+                finally:
+                    active_containers.remove(identity)
+            if isinstance(value, (set, frozenset)):
+                identity = id(value)
+                if identity in active_containers:
+                    raise ToolPolicyError("cyclic tool arguments are not allowed")
+                active_containers.add(identity)
+                try:
+                    return frozenset(freeze(item, depth + 1) for item in value)
+                finally:
+                    active_containers.remove(identity)
+            raise ToolPolicyError("tool argument contains an unsupported value type")
+
+        frozen = freeze(dict(arguments), 0)
+        assert isinstance(frozen, Mapping)
+        return frozen
 
     TRUSTED_CONTEXT_FIELDS = frozenset(
         {"tenant_id", "tenant_ref", "subject_id", "subject_ref", "role", "scopes"}
@@ -82,7 +144,7 @@ class ToolPolicy:
                 raise ToolPolicyError("tool argument has an invalid type")
         return AuthorizedToolCall(
             name=tool_name,
-            arguments=MappingProxyType(dict(arguments)),
+            arguments=self._freeze_arguments(arguments),
             subject_ref=identity.subject_ref,
             tenant_ref=identity.tenant_ref,
         )
