@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from pathlib import Path
 
 import psycopg
 
@@ -19,29 +20,17 @@ class PostgresBoundaryTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         assert POSTGRES_DSN
         with psycopg.connect(POSTGRES_DSN, autocommit=True) as connection:
-            connection.execute(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'data_agent_reader') THEN
-                        CREATE ROLE data_agent_reader
-                            NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-                    END IF;
-                    IF NOT EXISTS (
-                        SELECT 1 FROM pg_roles WHERE rolname = 'data_agent_authz_reader'
-                    ) THEN
-                        CREATE ROLE data_agent_authz_reader
-                            NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-                    END IF;
-                END
-                $$
-                """
+            migration_path = (
+                Path(__file__).resolve().parents[2]
+                / "migrations"
+                / "postgres"
+                / "0001_tenant_memberships.sql"
             )
+            connection.execute(migration_path.read_text(encoding="utf-8"))
             connection.execute("GRANT data_agent_reader TO CURRENT_USER")
             connection.execute("GRANT data_agent_authz_reader TO CURRENT_USER")
-            connection.execute("CREATE SCHEMA IF NOT EXISTS authz")
             connection.execute("DROP TABLE IF EXISTS public.agent_test_customers")
-            connection.execute("DROP TABLE IF EXISTS authz.tenant_memberships")
+            connection.execute("DELETE FROM authz.tenant_memberships")
             connection.execute(
                 """
                 CREATE TABLE public.agent_test_customers (
@@ -79,18 +68,6 @@ class PostgresBoundaryTests(unittest.TestCase):
 
             connection.execute(
                 """
-                CREATE TABLE authz.tenant_memberships (
-                    subject_ref TEXT NOT NULL,
-                    tenant_ref TEXT NOT NULL,
-                    scope TEXT NOT NULL,
-                    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-                    valid_until TIMESTAMPTZ NULL,
-                    PRIMARY KEY (subject_ref, tenant_ref, scope)
-                )
-                """
-            )
-            connection.execute(
-                """
                 INSERT INTO authz.tenant_memberships
                     (subject_ref, tenant_ref, scope)
                 VALUES
@@ -100,31 +77,29 @@ class PostgresBoundaryTests(unittest.TestCase):
                     ('user-b', 'tenant-a', 'data:write')
                 """
             )
-            connection.execute(
-                "ALTER TABLE authz.tenant_memberships ENABLE ROW LEVEL SECURITY"
-            )
-            connection.execute(
-                "ALTER TABLE authz.tenant_memberships FORCE ROW LEVEL SECURITY"
-            )
-            connection.execute(
-                """
-                CREATE POLICY agent_test_membership_self_policy
-                ON authz.tenant_memberships
-                FOR SELECT TO data_agent_authz_reader
-                USING (subject_ref = current_setting('app.subject_ref', TRUE))
-                """
-            )
-            connection.execute("GRANT USAGE ON SCHEMA authz TO data_agent_authz_reader")
-            connection.execute(
-                "GRANT SELECT ON authz.tenant_memberships TO data_agent_authz_reader"
-            )
 
     @classmethod
     def tearDownClass(cls) -> None:
         assert POSTGRES_DSN
         with psycopg.connect(POSTGRES_DSN, autocommit=True) as connection:
             connection.execute("DROP TABLE IF EXISTS public.agent_test_customers")
-            connection.execute("DROP TABLE IF EXISTS authz.tenant_memberships")
+
+    def test_membership_table_rls_limits_reader_to_verified_subject(self) -> None:
+        with psycopg.connect(POSTGRES_DSN) as connection:
+            with connection.transaction():
+                connection.execute("SET TRANSACTION READ ONLY")
+                connection.execute(
+                    "SELECT set_config('role', %(role)s, TRUE)",
+                    {"role": "data_agent_authz_reader"},
+                )
+                connection.execute(
+                    "SELECT set_config('app.subject_ref', %(subject)s, TRUE)",
+                    {"subject": "user-a"},
+                )
+                rows = connection.execute(
+                    "SELECT DISTINCT subject_ref FROM authz.tenant_memberships"
+                ).fetchall()
+        self.assertEqual(rows, [("user-a",)])
 
     def test_postgres_executor_applies_tenant_filter_and_rls(self) -> None:
         policy = SqlPolicy(
