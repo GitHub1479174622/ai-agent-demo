@@ -66,6 +66,21 @@ class ToolGatewayTests(unittest.TestCase):
             self.assertNotIn("active_users", payload)
             self.assertNotIn("must-not-be-audited", payload)
 
+    def test_intent_audit_failure_blocks_tool_execution(self) -> None:
+        class FailingSink:
+            def emit(self, _event: AuditEvent) -> None:
+                raise RuntimeError("audit backend unavailable")
+
+        calls: list[bool] = []
+        gateway = AgentToolGateway(
+            self.policy,
+            {"lookup_metric": lambda _arguments, _identity: calls.append(True)},
+            audit_sink=FailingSink(),
+        )
+        with self.assertRaises(Exception):
+            gateway.execute("lookup_metric", {"metric": "users"}, self.identity)
+        self.assertEqual(calls, [])
+
     def test_gateway_requires_exact_executor_allowlist_match(self) -> None:
         with self.assertRaises(ValueError):
             AgentToolGateway(
