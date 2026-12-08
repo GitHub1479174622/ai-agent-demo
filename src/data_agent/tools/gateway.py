@@ -41,6 +41,26 @@ class AgentToolGateway:
         if set(self._executors) != set(policy.registered_names):
             raise ValueError("executor names must exactly match the registered tool allowlist")
 
+    def _audit(
+        self,
+        identity: TenantContext,
+        *,
+        started: float,
+        status: str,
+        error_code: str = "",
+    ) -> None:
+        self._audit_sink.emit(
+            AuditEvent(
+                subject_ref=identity.subject_ref,
+                tenant_ref=identity.tenant_ref,
+                action="tool.invoke",
+                policy_version=self._policy_version,
+                elapsed_ms=int((time.monotonic() - started) * 1000),
+                status=status,
+                error_code=error_code,
+            )
+        )
+
     def execute(
         self,
         tool_name: str,
@@ -49,38 +69,42 @@ class AgentToolGateway:
     ) -> object:
         started = time.monotonic()
         authorized = None
+        intent_recorded = False
         status = "denied"
         error_code = ToolPolicyError.code
         try:
             authorized = self._policy.authorize(tool_name, arguments, identity)
-            # Emit an intent record before invoking a tool. Audit failure blocks execution.
-            self._audit_sink.emit(
-                AuditEvent(
-                    subject_ref=identity.subject_ref,
-                    tenant_ref=identity.tenant_ref,
-                    action="tool.invoke",
-                    policy_version=self._policy_version,
-                    status="started",
+            try:
+                # Audit intent is durable before a registered tool is allowed to run.
+                self._audit_sink.emit(
+                    AuditEvent(
+                        subject_ref=identity.subject_ref,
+                        tenant_ref=identity.tenant_ref,
+                        action="tool.invoke",
+                        policy_version=self._policy_version,
+                        status="started",
+                    )
                 )
-            )
-            result = self._executors[authorized.name](authorized.arguments, identity)
+            except Exception as exc:
+                status = "error"
+                error_code = "TOOL_AUDIT_UNAVAILABLE"
+                raise ToolExecutionError("tool audit is unavailable") from exc
+            intent_recorded = True
+            try:
+                result = self._executors[authorized.name](authorized.arguments, identity)
+            except Exception as exc:
+                status = "error"
+                error_code = ToolExecutionError.code
+                raise ToolExecutionError("tool execution failed") from exc
             status = "success"
             error_code = ""
             return result
-        except ToolPolicyError:
-            raise
-        except Exception as exc:
-            error_code = ToolExecutionError.code
-            raise ToolExecutionError("tool execution failed") from exc
         finally:
-            self._audit_sink.emit(
-                AuditEvent(
-                    subject_ref=identity.subject_ref,
-                    tenant_ref=identity.tenant_ref,
-                    action="tool.invoke",
-                    policy_version=self._policy_version,
-                    elapsed_ms=int((time.monotonic() - started) * 1000),
+            # A failed intent write must not trigger a second audit attempt after no tool ran.
+            if authorized is None or intent_recorded:
+                self._audit(
+                    identity,
+                    started=started,
                     status=status,
                     error_code=error_code,
                 )
-            )
