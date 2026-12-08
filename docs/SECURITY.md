@@ -1,73 +1,75 @@
 # 安全基线
 
-> 工程基线不等同于合规认证。当前代码仍是可验证的安全脚手架，不代表已经满足银行生产环境要求。
+> 工程基线不等同于合规认证。当前代码和 CI 提供可验证护栏，但并不代表已满足银行生产环境要求。
 
 ## 默认立场
 
-拒绝优先、最小权限、纵深防御、可审计。用户输入、检索内容、模型输出和工具响应均是不可信数据。模型只能提出候选查询和工具参数；授权、租户范围、SQL 策略和执行限制必须由可信服务端代码决定。
+拒绝优先、最小权限、纵深防御、可审计。用户输入、检索内容、模型输出和工具响应均是不可信数据。模型只能提出候选查询和工具参数；身份、租户、授权、SQL 策略和执行限制必须由可信服务端代码决定。
 
-## 身份与租户上下文
+## 认证与授权
 
-- `TenantContext` 是服务端内部类型，必须由已认证身份和授权决策构造；禁止从 Prompt、模型输出或客户端传入的 `tenant_id` 直接构造。
-- 当前项目没有实现认证、授权目录、角色映射或租户生命周期管理。示例 `TenantContext` 不构成认证机制。
-- 每个数据请求应绑定主体、租户、角色/Scope、用途和请求 ID。租户、主体和授权范围不可由 Agent 工具参数覆盖。
-- 行级/列级权限必须由服务端执行，不能依赖 Prompt 或前端隐藏字段。
+- 使用固定算法 RS256 验证 Bearer JWT 签名，不接受 unsigned token 或 header 自选算法。
+- 强制校验受信 issuer、audience、exp、iat 和 sub；JWKS endpoint 必须为 HTTPS。
+- JWT 仅验证主体身份；requested tenant 是 selector，不能直接授权。
+- 每次请求经 membership directory 查询 subject + tenant + active + valid_until，并从服务端数据库取得 Scope。
+- membership 查询失败、认证失败和未授权租户均 fail closed。
+- 当前没有实际 IdP issuer/JWKS 配置、API middleware、token revocation/denylist 或会话终止服务；需生产集成。
 
-## SQL 生成与验证
+## 数据库角色与 RLS
+
+- authz membership 查询使用独立 data_agent_authz_reader 角色；该角色 NOLOGIN、NOBYPASSRLS，仅有 membership 表 SELECT。
+- authz membership 表启用并 FORCE RLS，限制 reader 只能读取事务本地 app.subject_ref 对应的主体。
+- 业务查询使用独立 data_agent_reader NOLOGIN 角色；必须由 DBA 对每张业务表配置 SELECT、ENABLE/FORCE RLS、tenant predicate 和 grants。
+- 生产登录用户不是 superuser、表 owner 或 BYPASSRLS；仅能 SET ROLE 到受限 reader 角色。
+- 身份目录和业务查询应使用独立连接凭据和连接池。
+
+## SQL 生成与执行
 
 - 模型只生成候选 SQL，不拥有执行权。
-- `SqlPolicyValidator` 使用 SQLGlot AST，不以正则或 Prompt 作为安全边界。
-- 当前仅支持 SQLite 方言下的受限单条 `SELECT` 子集；默认拒绝 DML/DDL、多语句、子查询、CTE、集合操作、通配符列、未批准函数和不在白名单中的表/列。
-- 查询表/列白名单必须来自可信元数据配置；每个表配置必须把租户列纳入数据库读取白名单，但模型候选 SQL 不得直接选择租户列。
-- 校验器为查询注入服务端租户谓词，并强制/收紧 `LIMIT` 上限。原始 SQL 中已有的租户条件不被视为授权证据。
-- 仅允许命名参数；实际参数值必须通过驱动参数绑定，不得进行字符串拼接。
-- 校验通过只代表语法/策略符合当前子集，不代表指标口径正确或查询结果可信。
-
-## 只读执行
-
-- `SqliteReadOnlyExecutor.open_read_only()` 以 SQLite `mode=ro` 打开文件数据库，并额外设置 `PRAGMA query_only=ON` 与 SQLite authorizer。
-- 执行器接收候选 SQL 和独立参数映射，并在执行边界内重新运行 AST 校验；不会信任调用方提供的预校验对象。参数名必须与 AST 校验结果一致；租户参数由服务端注入。
-- 执行时设置查询超时和最大返回行数。任何错误都不得通过重试放宽权限或绕过校验。
-- 直接注入的 SQLite 连接（如内存测试连接）可设置 `query_only` 和 authorizer，但不等价于文件系统/数据库账号层面的只读隔离。authorizer 仅允许 `main` 数据库中的配置表和列。
-- 当前没有 PostgreSQL 驱动、只读数据库账号、连接池、RLS、资源组或生产查询网关。禁止把 SQLite 示例直接当作生产数据库安全实现。
+- SqlPolicyValidator 使用 SQLGlot AST；当前支持受限 SQLite 和 PostgreSQL 方言策略，仍是受限 SELECT 子集。
+- 默认拒绝 DML/DDL、多语句、子查询、CTE、集合操作、通配符列、未批准函数和未 allowlist 表/列。
+- 为所有查询表注入服务端 tenant predicate；租户参数保留且由执行器注入。
+- 仅允许命名参数；参数值通过驱动绑定，不得字符串拼接。
+- PostgreSQL 执行器在每条事务开始时设置 READ ONLY、受限 SET ROLE、search_path、app.tenant_id、statement_timeout 和 lock_timeout。
+- PostgreSQL RLS 与 AST 租户条件同时生效；任何一层失败都应拒绝。
+- 只读账号需仅有批准表/列的 SELECT 权限，并且 NOLOGIN/NOBYPASSRLS。
+- 强制 LIMIT、最大返回行数、超时；正式环境还需并发、成本和连接资源配额。
 
 ## Agent 工具权限
 
-- `ToolPolicy` 使用明确注册的工具 allowlist，校验调用 Scope、必需/可选参数和参数类型。
-- 未注册工具、未知参数、缺失 Scope 和客户端/模型尝试覆盖主体、租户或角色字段均拒绝。
-- 工具的实际执行器必须在授权后再运行；不能先运行工具再检查权限。
-- 外部工具还需单独配置网络目的地、凭据范围、速率限制和数据分类规则。
+- 只允许注册表中显式声明的工具；AgentToolGateway 将策略与 executor registry 精确绑定。
+- 调用 Scope、参数白名单/类型、可信上下文字段覆盖均在 executor 运行前验证。
+- Agent 只拿 Gateway，不得接触底层执行器、连接池、数据库连接或任意 Python callable。
+- 工具返回值继续视为不可信数据，进入模型或 API 前需 schema/长度/数据分类检查。
 
 ## 模型与提示注入
 
 - 不向模型提供数据库密码、令牌或不必要的个人信息。
-- 检索文档、数据库文本和工具响应可能包含提示注入，不得作为高优先级指令。
+- 检索文档、数据库文本和工具响应可能含提示注入，不得作为高优先级指令。
 - 外部模型调用前执行数据分类、最小化和脱敏；供应商、区域、保留策略及授权须评审。
-- 工具输出作为不可信数据处理；不可让工具返回内容改写系统策略或可信身份上下文。
 
 ## 日志与审计
 
-- `AuditEvent` 记录内部主体/租户引用、动作、策略版本、查询指纹、耗时、行数、状态和稳定错误码。
-- 默认不记录 SQL 原文、Prompt、模型上下文、客户原始记录、敏感参数、密钥或完整结果集。
-- 生产环境需配置集中审计 Sink、访问控制、保留期限、防篡改和告警；当前 JSON logger 不代表完整审计运营能力。
-- 审计失败时的 fail-open/fail-closed 策略需由安全负责人明确；当前执行器对 AuditSink 异常采取 fail-closed，不代表具备持久化重试或告警。
+- AuditEvent 记录内部主体/租户引用、动作、策略版本、查询指纹、耗时、行数、状态和稳定错误码。
+- 不记录 SQL 原文、Prompt、模型上下文、客户记录、敏感参数、密钥或完整结果集。
+- Gateway 在工具执行前写审计意图；审计 Sink 不可用时阻止工具执行。
+- 生产仍需集中审计存储、访问控制、保留期限、防篡改、告警和运营处置。
 
 ## 开发与评测数据
 
 - 开发/评测只使用合成数据或批准的脱敏数据。
 - 禁止将真实客户姓名、证件号、手机号、账户信息或生产数据写入代码、日志、测试样例、Issue 或提交。
-- 评测输入、输出和标注同样需要数据分类与访问控制。
 
 ## 上线前安全验收
 
-- [ ] 认证主体由可信身份提供方验证，未认证请求被拒绝
-- [ ] 角色/Scope 授权、跨租户和越权表/列/行访问均有拒绝测试
-- [ ] 写操作、多语句、动态 LIMIT、未知函数和危险 SQL 均被拒绝
-- [ ] 数据库账号只读，且存在连接池/会话级租户隔离控制
-- [ ] 超时、超行数、并发和资源耗尽受限
+- [ ] 生产 IdP、JWKS、密钥轮换、token revocation/session termination 和 401/403/503 处理经过评审
+- [ ] 所有 HTTP 请求都经过 AuthenticatedContextResolver，未认证/未授权请求被拒绝
+- [ ] 生产应用登录角色非 superuser/owner/BYPASSRLS，且只可 SET ROLE 到最小权限角色
+- [ ] 每张业务表均有经评审的 FORCE RLS policy 和 SELECT grants
+- [ ] 生产数据库版本/方言、视图、分区、函数与连接池复用完成安全测试
+- [ ] Agent runtime 所有工具调用只能通过 AgentToolGateway
 - [ ] 提示注入不能改变授权结果或调用未批准工具
 - [ ] 日志、追踪、评测样本无明文敏感数据
 - [ ] 密钥管理、轮换、审计、保留和应急流程经过评审
-- [ ] 使用生产数据库方言重新验证 AST 与数据库端执行行为
 
 任何验收项未完成，不得标记为可处理真实银行客户数据。
