@@ -51,7 +51,6 @@ class ToolPolicyTests(unittest.TestCase):
         with self.assertRaises(ToolPolicyError):
             self.policy.authorize("query_database", {"sql": 123}, self.identity)
 
-
     def test_nested_mutable_arguments_are_snapshotted_and_frozen(self) -> None:
         policy = ToolPolicy(
             (
