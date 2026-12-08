@@ -73,15 +73,14 @@ class AgentToolGateway:
             error_code = ToolExecutionError.code
             raise ToolExecutionError("tool execution failed") from exc
         finally:
-            if authorized is not None:
-                self._audit_sink.emit(
-                    AuditEvent(
-                        subject_ref=identity.subject_ref,
-                        tenant_ref=identity.tenant_ref,
-                        action="tool.invoke",
-                        policy_version=self._policy_version,
-                        elapsed_ms=int((time.monotonic() - started) * 1000),
-                        status=status,
-                        error_code=error_code,
-                    )
+            self._audit_sink.emit(
+                AuditEvent(
+                    subject_ref=identity.subject_ref,
+                    tenant_ref=identity.tenant_ref,
+                    action="tool.invoke",
+                    policy_version=self._policy_version,
+                    elapsed_ms=int((time.monotonic() - started) * 1000),
+                    status=status,
+                    error_code=error_code,
                 )
+            )
