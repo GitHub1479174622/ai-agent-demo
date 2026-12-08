@@ -12,7 +12,7 @@
 - 强制校验受信 issuer、audience、exp、iat 和 sub；JWKS endpoint 必须为 HTTPS。
 - JWT 仅验证主体身份；requested tenant 是 selector，不能直接授权。
 - 每次请求经 membership directory 查询 subject + tenant + active + valid_until，并从服务端数据库取得 Scope。
-- membership 查询失败、认证失败和未授权租户均 fail closed。
+- membership 查询失败、认证失败、未授权租户和跨租户访问均 fail closed。
 - 当前没有实际 IdP issuer/JWKS 配置、API middleware、token revocation/denylist 或会话终止服务；需生产集成。
 
 ## 数据库角色与 RLS
@@ -29,7 +29,7 @@
 - SqlPolicyValidator 使用 SQLGlot AST；当前支持受限 SQLite 和 PostgreSQL 方言策略，仍是受限 SELECT 子集。
 - 默认拒绝 DML/DDL、多语句、子查询、CTE、集合操作、通配符列、未批准函数和未 allowlist 表/列。
 - 为所有查询表注入服务端 tenant predicate；租户参数保留且由执行器注入。
-- 仅允许命名参数；参数值通过驱动绑定，不得字符串拼接。
+- 仅允许命名参数；参数值必须通过驱动参数绑定，不得字符串拼接。
 - PostgreSQL 执行器在每条事务开始时设置 READ ONLY、受限 SET ROLE、search_path、app.tenant_id、statement_timeout 和 lock_timeout。
 - PostgreSQL RLS 与 AST 租户条件同时生效；任何一层失败都应拒绝。
 - 只读账号需仅有批准表/列的 SELECT 权限，并且 NOLOGIN/NOBYPASSRLS。
