@@ -1,17 +1,17 @@
 # 项目架构
 
-> 当前具备可测试的认证适配、租户目录、工具 Gateway 和 PostgreSQL RLS 执行适配器；尚未接入真实 IdP、业务 API 或生产数据。
+> 当前具备可测试的认证适配、租户目录、AuthenticatedAgentToolRuntime、工具 Gateway 和 PostgreSQL RLS 执行适配器；尚未接入真实 IdP、HTTP API 或生产数据。
 
 ## 核心请求链
 
-HTTP Bearer token → JWT signature/issuer/audience/time verification → verified subject → server-side tenant membership and Scope lookup → TenantContext → application use case → AgentToolGateway → authorized executor → SQL AST policy → read-only database transaction + RLS → evidence-backed response.
+HTTP Bearer token → JWT signature/issuer/audience/time verification → verified subject → server-side tenant membership and Scope lookup → TenantContext → AuthenticatedAgentToolRuntime → AgentToolGateway → authorized executor → SQL AST policy → read-only database transaction + RLS → evidence-backed response.
 
 ## 分层与依赖方向
 
 | 层 | 职责 | 当前模块/约束 |
 |---|---|---|
-| API / Presentation | HTTP 接口、认证上下文传递 | 尚未实现具体 FastAPI app；使用 AuthenticatedContextResolver |
-| Application | 用例编排、Agent 工作流 | AgentToolGateway 提供唯一工具调用边界；LangGraph workflow 未实现 |
+| API / Presentation | HTTP 接口、认证上下文传递 | 尚未实现具体 FastAPI app；应调用 application/tool_runtime.py |
+| Application | 认证请求与工具调用编排 | AuthenticatedAgentToolRuntime 提供框架无关入口；LangGraph workflow 未实现 |
 | Domain | 业务概念、指标定义、领域规则 | 尚未实现 |
 | Infrastructure | 数据库、模型、缓存适配器 | SQLite 与 PostgreSQL 只读执行适配器；尚无生产 DB 配置 |
 | Auth / Security | JWT、成员目录、Scope、SQL 策略 | auth/tokens.py、auth/authorization.py、security/sql_policy.py |
@@ -25,6 +25,7 @@ HTTP Bearer token → JWT signature/issuer/audience/time verification → verifi
 - JWT 使用固定 RS256、HTTPS JWKS、issuer/audience/exp/iat/sub 校验。
 - Verified subject 必须再通过 PostgreSQL tenant membership directory 查询 Scope，租户选择本身不是授权。
 - membership 表通过 subject-scoped RLS 限制 authz reader 只读取当前主体的成员记录。
+- AuthenticatedAgentToolRuntime 串联身份认证、tenant membership 和 AgentToolGateway。
 - AgentToolGateway 将 ToolPolicy 和固定 executor registry 绑定，先鉴权、审计意图，再调用已注册 executor。
 - PostgreSQL 执行器每次使用事务级只读、SET ROLE、search_path、tenant GUC、statement/lock timeout、参数绑定和行数限制。
 - PostgreSQL RLS 与 AST 注入双重约束；SQLite 仍保留为轻量参考实现。
