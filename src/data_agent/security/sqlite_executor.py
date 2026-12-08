@@ -7,15 +7,11 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
-from data_agent.observability.audit import AuditEvent
+from data_agent.observability.audit import AuditEvent, AuditSink
 from data_agent.security.identity import TenantContext
 from data_agent.security.sql_policy import SqlPolicy, SqlPolicyError, SqlPolicyValidator
-
-
-class AuditSink(Protocol):
-    def emit(self, event: AuditEvent) -> None: ...
 
 
 class QueryExecutionError(RuntimeError):
