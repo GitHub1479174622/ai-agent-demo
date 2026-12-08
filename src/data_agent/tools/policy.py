@@ -54,6 +54,10 @@ class ToolPolicy:
         if len(self._definitions) != len(definitions):
             raise ValueError("tool names must be unique")
 
+    @property
+    def registered_names(self) -> frozenset[str]:
+        return frozenset(self._definitions)
+
     def authorize(
         self,
         tool_name: str,
