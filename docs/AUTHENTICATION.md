@@ -2,7 +2,7 @@
 
 ## 请求信任链
 
-当前实现的框架无关入口是 AuthenticatedContextResolver：
+当前框架无关请求入口由 AuthenticatedAgentToolRuntime 和 AuthenticatedContextResolver 组成：
 
 HTTP Authorization: Bearer <JWT>
 → BearerTokenAuthenticator
@@ -10,7 +10,10 @@ HTTP Authorization: Bearer <JWT>
 → requested tenant selector
 → PostgresTenantMembershipDirectory
 → TenantContext(subject_ref, tenant_ref, scopes)
-→ Application / Agent Tool Gateway
+→ AgentToolGateway
+→ registered executor
+
+AuthenticatedAgentToolRuntime.invoke() 将 context resolver 和 tool gateway 组合成唯一请求入口。API adapter 应调用它，而不是自己构造 TenantContext 或直接调用 executor。
 
 JWT 验签不直接授予业务权限。客户端可以选择租户，但选择值只是查询条件；服务端 membership directory 必须独立确认该主体对该租户有有效成员关系，并返回其 Scope。
 
@@ -30,6 +33,7 @@ JWT 验签不直接授予业务权限。客户端可以选择租户，但选择�
 - 使用 BearerTokenAuthenticator 验证签名与标准 claims。
 - 使用 PostgresTenantMembershipDirectory 查询租户成员关系。
 - 使用 AuthenticatedContextResolver.resolve(Authorization header, requested tenant) 生成 TenantContext。
+- 将 AuthenticatedAgentToolRuntime 暴露给 API handler；handler 只传入 Authorization header、租户 selector、tool name 和 tool arguments。
 
 请勿把密钥、令牌或连接串提交到仓库。不要从模型输出、请求 JSON 或自定义 role/scope header 创建 TenantContext。
 
