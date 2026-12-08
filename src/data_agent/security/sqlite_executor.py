@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from data_agent.observability.audit import AuditEvent, AuditSink
-from data_agent.security.query import QueryExecutionError, QueryResult
 from data_agent.security.identity import TenantContext
+from data_agent.security.query import QueryExecutionError, QueryResult
 from data_agent.security.sql_policy import SqlPolicy, SqlPolicyError, SqlPolicyValidator
 
 
