@@ -52,5 +52,25 @@ class ToolPolicyTests(unittest.TestCase):
             self.policy.authorize("query_database", {"sql": 123}, self.identity)
 
 
+    def test_nested_mutable_arguments_are_snapshotted_and_frozen(self) -> None:
+        policy = ToolPolicy(
+            (
+                ToolDefinition(
+                    name="query_report",
+                    required_scopes=frozenset({"data:read"}),
+                    required_arguments=frozenset({"filters"}),
+                    argument_types={"filters": dict},
+                ),
+            )
+        )
+        filters = {"segments": ["retail"]}
+        authorized = policy.authorize("query_report", {"filters": filters}, self.identity)
+        filters["segments"].append("injected")
+        frozen_filters = authorized.arguments["filters"]
+        self.assertEqual(frozen_filters["segments"], ("retail",))
+        with self.assertRaises(TypeError):
+            frozen_filters["new_key"] = "override"
+
+
 if __name__ == "__main__":
     unittest.main()
