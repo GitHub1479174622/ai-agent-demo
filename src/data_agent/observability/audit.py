@@ -7,11 +7,6 @@ import logging
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
-from typing import Protocol
-
-
-class AuditSink(Protocol):
-    def emit(self, event: AuditEvent) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
