@@ -17,7 +17,7 @@ from psycopg_pool import ConnectionPool
 from data_agent.observability.audit import AuditEvent, AuditSink
 from data_agent.security.identity import TenantContext
 from data_agent.security.sql_policy import SqlPolicy, SqlPolicyError, SqlPolicyValidator
-from data_agent.security.sqlite_executor import QueryExecutionError, QueryResult
+from data_agent.security.query import QueryExecutionError, QueryResult
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,14 +25,15 @@ class PostgresExecutorConfig:
     role: str = "data_agent_reader"
     schema: str = "public"
     timeout_ms: int = 2_000
+    pool_timeout_ms: int = 2_000
     max_pool_size: int = 4
 
     def __post_init__(self) -> None:
         identifier = re.compile(r"^[a-z_][a-z0-9_]*$")
         if not identifier.fullmatch(self.role) or not identifier.fullmatch(self.schema):
             raise ValueError("PostgreSQL role and schema must be lowercase simple identifiers")
-        if self.timeout_ms < 1 or self.max_pool_size < 1:
-            raise ValueError("timeout_ms and max_pool_size must be positive")
+        if self.timeout_ms < 1 or self.pool_timeout_ms < 1 or self.max_pool_size < 1:
+            raise ValueError("timeout and pool size settings must be positive")
 
 
 class PostgresReadOnlyExecutor:
@@ -73,6 +74,7 @@ class PostgresReadOnlyExecutor:
             conninfo,
             min_size=1,
             max_size=config.max_pool_size,
+            timeout=config.pool_timeout_ms / 1000,
             open=True,
         )
 
