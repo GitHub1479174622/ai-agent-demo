@@ -2,74 +2,51 @@
 
 ## 产品名称：趣米 Data Agent
 
-### 1. 产品定位
+让不懂 SQL 的银行管理人员、营销经理和政府项目负责人，通过自然语言查询业务数据、分析经营情况、发现问题并获得决策建议。
 
-让不懂SQL的银行管理人员、营销经理和政府项目负责人，通过自然语言查询业务数据、分析经营情况、发现问题并获得决策建议。
+项目规划涉及用户、商户、优惠券、活动、领取、核销、消费交易和用户行为等数据。核心流程包括问题理解、指标识别、权限检查、SQL 生成与安全校验、只读查询、分析、可视化和证据化建议。
 
-我认为这是趣米非常有机会做出竞争优势的产品。
+## 技术方向（规划）
 
-因为趣米已有业务系统涉及大量数据：
-- 用户数据。
-- 商户数据。
-- 优惠券数据。
-- 活动数据。
-- 领取数据。
-- 核销数据。
-- 消费交易数据。
-- 用户行为数据。
+- Vue 3
+- Python、FastAPI
+- LangGraph
+- Text2SQL
+- PostgreSQL、Redis、Milvus
+- BI 图表组件
+- LLM 评测与 SQL 安全校验
 
-这些数据如果能够打通，AI就不仅是一个聊天工具，而是能够真正理解客户业务的经营分析助手。
+## Harness Engineering
 
-### 2. 产品应用示例
+本仓库采用 Agent-first 工程方式：人类定义目标、边界和验收标准，Agent 在可观察、可验证的环境中执行。
 
-管理人员问：
-帮我分析一下广州地区过去30天的消费券活动，哪个商圈的核销率最低？原因可能是什么？
+### Agent 开发入口
 
-AI自动：
-1. 理解业务问题。
-2. 识别涉及的数据表。
-3. 生成SQL查询。
-4. 执行数据查询。
-5. 计算核销率和环比变化。
-6. 生成可视化图表。
-7. 分析异常原因。
-8. 给出可验证的改善建议。
+- [AGENTS.md](AGENTS.md)：Agent 工作入口与操作规则
+- [ARCHITECTURE.md](ARCHITECTURE.md)：架构分层和依赖边界
+- [docs/README.md](docs/README.md)：工程知识库索引
+- [docs/SECURITY.md](docs/SECURITY.md)：数据与 SQL 安全基线
+- [docs/QUALITY_SCORE.md](docs/QUALITY_SCORE.md)：质量评分卡和改进方向
 
-再例如：
-找出最近三个月消费频次下降超过20%的客户群体，分析他们的消费特征，并给出促活策略。
+### 当前已实现
 
-AI可以生成：
-- 客户群体分布。
-- 消费频次变化。
-- 客户流失风险特征。
-- 客群差异分析。
-- 促活活动建议。
+- SQL AST 策略、SQLite 只读参考执行器和 PostgreSQL 只读/RLS 执行适配器
+- RS256/JWKS Bearer Token 验证、PostgreSQL 租户成员目录和 Scope 解析
+- AgentToolGateway 与 AuthenticatedAgentToolRuntime，统一身份/租户授权与工具执行
+- 脱敏结构化审计、版本化合成 SQL 评测集
+- PostgreSQL 16 集成 CI，验证 RLS、只读角色、租户成员表和跨租户拒绝路径
 
-### 3. 核心技术架构
-![alt text](image.png)
+### 本地开发与质量检查
 
-推荐技术：
-- vue3
-- Python、FastAPI。
-- LangGraph。
-- Text2SQL。
-- PostgreSQL 。
-- Redis。
-- Milvus。
-- BI图表组件。
-- LLM评测与SQL安全校验。
+需要 Python 3.12+：
 
-### 4. 特别需要注意
+\`\`\`bash
+python -m pip install -e ".[dev]"
+make check
+\`\`\`
 
-银行客户数据绝不能直接交给未经授权的公共模型。
+PostgreSQL 集成测试需要设置 TEST_POSTGRES_DSN；CI 会自动启动 PostgreSQL 16。也可分别执行 make lint、make test、make harness-check、make eval-policy。
 
-必须建设：
-- 数据权限隔离。
-- 行级、列级权限控制。
-- SQL白名单与只读查询。
-- 敏感数据脱敏。
-- 查询审计。
-- 多租户隔离。
-- 结果可追溯。
+### 生产限制
 
-商业价值： 可以将Data Agent作为现有营销平台的增值模块，也可以面向银行、政府和大型企业单独销售。
+当前没有实际 IdP 配置、FastAPI HTTP 中间件、LangGraph 工作流或生产数据库凭据；正式业务表的 RLS/grants 和生产非超级用户角色仍需 DBA 配置与安全评审。Auth/SQL/tool 模块存在不代表所有真实请求已接入这些边界。不得接入真实银行客户数据，直至 [安全基线](docs/SECURITY.md) 与 [技术债](docs/exec-plans/tech-debt-tracker.md) 中的 P0 项完成。
